@@ -130,14 +130,17 @@ func (h *MetricsHandler) HandleWidget(w http.ResponseWriter, r *http.Request) {
 	}
 
 	widgetData := map[string]any{
-		"aqi":       aqi.AQI,
-		"aqi_desc":  aqi.Category,
-		"aqi_color": aqi.ColorHex,
-		"co2":       record.RCO2,
-		"temp":      fmt.Sprintf("%.0f°F", tempF),
-		"temp_c":    fmt.Sprintf("%.0f°C", math.Round(record.ATmpComp)),
-		"humidity":  fmt.Sprintf("%.0f%%", math.Round(record.RHumComp)),
-		"updated":   updated,
+		"status":                h.collector.Status(),
+		"last_seen_seconds_ago": h.collector.LastSeenSecondsAgo(),
+		"timestamp":             record.Timestamp,
+		"aqi":                   aqi.AQI,
+		"aqi_desc":              aqi.Category,
+		"aqi_color":             aqi.ColorHex,
+		"co2":                   record.RCO2,
+		"temp":                  fmt.Sprintf("%.0f°F", tempF),
+		"temp_c":                fmt.Sprintf("%.0f°C", math.Round(record.ATmpComp)),
+		"humidity":              fmt.Sprintf("%.0f%%", math.Round(record.RHumComp)),
+		"updated":               updated,
 	}
 	_ = json.NewEncoder(w).Encode(widgetData)
 }
