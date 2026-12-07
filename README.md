@@ -1,5 +1,6 @@
 # PiGradient
 
+<!-- PROJECT: PiGradient -->
 <!-- KEYWORDS: Air Quality, AirGradient, Raspberry Pi, Self-hosted -->
 <!-- LANGUAGES: Go, TypeScript -->
 <!-- TECHNOLOGY: React, Vite, SQLite, Tailwind CSS, systemd -->
