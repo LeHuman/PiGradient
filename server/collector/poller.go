@@ -41,6 +41,7 @@ type Collector struct {
 
 	statusNotify     chan struct{} // cap-1 ping broadcast on collector status transitions
 	lastStatusNotify atomic.Int64  // unix seconds of last StatusChangeChan send (rate limit)
+	zeroFrameLastLog atomic.Int64  // unix seconds of last zero-sensor-frame Warn log (rate limit)
 	badClockActive   atomic.Bool   // set while local clock is behind minSaneEpoch
 	badClockLastLog  atomic.Int64  // unix seconds of last bad-clock Error log (rate limit)
 }
@@ -311,9 +312,18 @@ func (c *Collector) poll(ctx context.Context) (bool, string) {
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 
-	// Reject empty/uninitialized warmup payloads so SQLite isn't polluted with zeroed frames
-	if raw.RCO2 <= 0 && raw.PM02 <= 0 && raw.ATmp == 0 && raw.RHum == 0 {
-		return false, "Monitor sensors warming up (empty telemetry frame)"
+	// The SEN66 block occasionally reports zero temperature and humidity while
+	// the separate CO2 sensor keeps reporting. Archiving those frames would
+	// surface a false "AQI 0 (Good)" plus 32 °F / 0% RH, so keep the last good
+	// reading and let the next measurement cycle repopulate the sensors. The
+	// monitor is reachable, so this is not a failed poll.
+	if raw.ATmp == 0 && raw.RHum == 0 {
+		nowSec := time.Now().UTC().Unix()
+		last := c.zeroFrameLastLog.Load()
+		if nowSec-last >= 60 && c.zeroFrameLastLog.CompareAndSwap(last, nowSec) {
+			logger.Warn("Collector", "Skipping uninitialized sensor frame (zero temperature and humidity); keeping the last good reading")
+		}
+		return true, ""
 	}
 
 	pm01 := sanitizeFloat(raw.PM01, 0, 0, 5000)
